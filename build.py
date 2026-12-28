@@ -7,11 +7,12 @@ import tomllib
 from uuid import uuid4
 
 import upstream as up
+from delivery import PROFILES, add_cdn
 from upstream import require
 from verify import verify
 
 ROOT = Path(__file__).resolve().parent
-FILES = ("enhanced.conf", "enhanced-ad.conf")
+FILES = tuple(PROFILES)
 POLICIES = {
     "AI": "AI服务", "YouTube": "YouTube", "Netflix": "Netflix",
     "Disney": "海外影音", "HBO": "海外影音", "Spotify": "海外影音",
@@ -122,8 +123,9 @@ def generate(source, base_url):
     if base_url:
         files.update({f"rules/{n}.list": data for n, data in source.rules.items()})
     checks = verify(files, source.rules, base_url)
+    mirror = add_cdn(files, base_url, ads) if base_url else None
     info = {"upstream": up.REPO, "revision": source.revision,
-            "update_root": base_url, "rule_counts": source.counts,
+            "update_root": base_url, "cdn_root": mirror, "rule_counts": source.counts,
             "source_rejects": len(source.ads), "checks": checks,
             "sha256": {p: up.digest(data) for p, data in files.items()}}
     files["manifest.json"] = (json.dumps(info, ensure_ascii=False, indent=2,
@@ -165,6 +167,8 @@ def main():
     print("检查通过", json.loads(files["manifest.json"])["checks"])
     for name in FILES:
         print((base_url or "local/") + name)
+        if base_url:
+            print(json.loads(files["manifest.json"])["cdn_root"] + PROFILES[name])
 
 
 if __name__ == "__main__":

@@ -4,12 +4,22 @@
 
 ## 导入
 
+若两版下载都提示 **请求超时**，请先试下面的备用线路。两份主配置都约 13 KB。备用版从 jsDelivr 读取同一仓库中的配置、规则表及后续更新，不依赖 GitHub Raw。去广告版会在使用配置时另行下载广告表。CDN 缓存可能使更新稍有延迟。
+
+| [基础版 · 备用](https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/cdn.conf) | [去广告版 · 备用](https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/cdn-ad.conf) |
+| :---: | :---: |
+| <img src="docs/cdn.png" width="210" alt="基础版备用线路二维码"> | <img src="docs/cdn-ad.png" width="210" alt="去广告版备用线路二维码"> |
+
+### GitHub Raw 原线路
+
 | [基础版](https://raw.githubusercontent.com/hhzz317318-web/shadowrocket-enhanced/main/dist/enhanced.conf) | [去广告版](https://raw.githubusercontent.com/hhzz317318-web/shadowrocket-enhanced/main/dist/enhanced-ad.conf) |
 | :---: | :---: |
 | <img src="docs/base.png" width="210" alt="基础版配置二维码"> | <img src="docs/ad.png" width="210" alt="去广告版配置二维码"> |
 | 日常使用，建议先试这一版 | 相同的分流策略，额外拦截广告域名和 IP |
 
-1. 先保留当前可用的配置。在小火箭底部打开 **配置**，用左上角扫码，或复制上表中对应的链接，在 **配置 → 远程文件 → ＋** 中粘贴。
+### 手机操作
+
+1. 先保留当前可用的配置。在小火箭底部打开 **配置**，用左上角扫码，或复制对应的配置链接，在 **配置 → 远程文件 → ＋** 中粘贴。首页的扫码入口用于节点。
 2. 点远程文件，选择 **使用配置**。核对本地文件的选中标记，回首页选一个可用节点，将 **全局路由** 设为 **配置**，再连接。
 3. 要每天检查更新，在小火箭 **设置 → 配置** 中开启 **自动后台更新**，间隔选 **1 天**。在 iOS **设置 → 通用 → 后台 App 刷新** 中允许 Shadowrocket 刷新。iOS 决定实际执行时间。手动刷新整份配置用 **更新配置**。仅使用或编译本地配置只刷新规则集等远程资源。[更新说明](https://github.com/LOWERTOP/Shadowrocket/wiki#自动更新)
 
@@ -42,7 +52,7 @@
 
 1. 锁定上游当前提交，只读下载一份归档。按上游清单核对两版配置和 36 张规则表的 SHA-256，不执行上游代码。
 2. 检查规则类型、顺序、IP 规则的 no-resolve 标记、广告库差异与规模。只取规则数据，DNS、分组和例外由本仓库管理。
-3. 对两份生成结果核对分组引用、DNS、去广告差异与实际规则顺序下的代表域名。测试或生成失败时不推送。成功后一次提交两份配置、镜像和[校验清单](dist/manifest.json)。这些检查不能替代手机实测。
+3. 核对分组引用、DNS、去广告差异与实际规则顺序下的代表域名。把备用版的广告表展开并还原下载地址后，必须与原版逐字节相同。测试或生成失败时不推送。成功后一次提交两条线路的配置、规则表和[校验清单](dist/manifest.json)。这些检查不能替代手机实测。
 
 **定制** 请改 [profile.toml](profile.toml) 中的默认策略、白名单和路由规则。DNS 参数位于 [general.conf.in](general.conf.in)。修改受保护的样本时请一并核对 [verify.py](verify.py)。手机本地编辑和临时分组选择可能在更新后被覆盖。公开仓库中请勿写入私人节点、订阅链接、令牌或内部域名。
 
@@ -55,7 +65,9 @@ python -m unittest discover -s tests -v
 python build.py
 ```
 
-如需在自己的仓库生成托管版，工作流会从 GitHub 读取当前仓库和默认分支，自动填写两个不同的 update-url。手动构建可用 `python build.py --repo OWNER/REPO --branch main`。离线复核可附加 `--archive 路径/完整提交号.zip`，使用 GitHub 对应提交的原始 ZIP。复制本项目到其他仓库时请同步更改此页的链接和二维码，避免订阅原仓库。
+如需在自己的仓库生成托管版，工作流会从 GitHub 读取当前仓库和默认分支，自动填写各自的 update-url。手动构建可用 `python build.py --repo OWNER/REPO --branch main`。离线复核可附加 `--archive 路径/完整提交号.zip`，使用 GitHub 对应提交的原始 ZIP。复制本项目到其他仓库时请同步更改此页的链接和二维码，避免订阅原仓库。
+
+如果两条线路都超时，可使用完整仓库内的已发布数据生成离线文件。在项目根目录运行 `python delivery.py`，将 local 中的 enhanced-offline.conf 或 enhanced-ad-offline.conf 保存到 iPhone 的“文件”，通过 **配置 → 从云导入** 选择该文件。离线版内嵌全部规则，体积较大，不自动更新。恢复联网后可重新订阅在线版。
 
 ## 来源和许可
 

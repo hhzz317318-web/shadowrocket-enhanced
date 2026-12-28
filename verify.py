@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 
+from delivery import PROFILES, cdn_root
 from upstream import RAW, active, digest, download, require
 
 # Expected first routing decisions, not measurements of the selected server's IP.
@@ -176,6 +177,17 @@ def check_online(folder):
 
     with ThreadPoolExecutor(max_workers=4) as executor:
         list(executor.map(check, [*manifest["sha256"], "manifest.json"]))
+        if manifest.get("cdn_root"):
+            mirror = cdn_root(root)
+            require(mirror == manifest["cdn_root"], "备用地址异常")
+
+            def check_cdn(path):
+                data = download(mirror + path, 8_000_000)
+                require(digest(data) == manifest["sha256"][path],
+                        f"备用线路缓存滞后或内容不同 {path}")
+
+            list(executor.map(check_cdn, [*PROFILES.values(),
+                                          *(x for x in manifest["sha256"] if x.startswith("rules/"))]))
     print("线上配置、规则与清单校验通过")
 
 

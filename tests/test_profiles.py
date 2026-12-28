@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import build
+import delivery
 import upstream
 import verify
 
@@ -77,6 +78,38 @@ class TestBuilder(unittest.TestCase):
         for repo in (upstream.REPO, "bad/../input", "invalid", "example/x\nfoo"):
             with self.assertRaises(ValueError):
                 build.public_root(repo, "main")
+
+    def test_cdn_rewrites_every_dependency_and_preserves_ad_flags(self):
+        raw = build.public_root("demo/sr", "main")
+        mirror = "https://cdn.jsdelivr.net/gh/demo/sr@main/dist/"
+        ads = ["DOMAIN-SUFFIX,ad.example.org,REJECT", "IP-CIDR,192.0.2.0/24,REJECT,no-resolve"]
+        data = {}
+        for name in delivery.PROFILES:
+            block = ads if name == "enhanced-ad.conf" else []
+            data[name] = "\n".join([f"update-url = {raw}{name}", "[Rule]", *block,
+                                    f"RULE-SET,{raw}rules/AI.list,AI服务"]).encode()
+        self.assertEqual(mirror, delivery.add_cdn(data, raw, ads))
+        self.assertIn(b"IP-CIDR,192.0.2.0/24,no-resolve", data[delivery.BLOCK])
+        for name in delivery.PROFILES.values():
+            self.assertIn(f"update-url = {mirror}{name}".encode(), data[name])
+            self.assertIn(f"RULE-SET,{mirror}rules/AI.list".encode(), data[name])
+            self.assertNotIn(b"raw.githubusercontent.com", data[name])
+        self.assertNotIn(b"AdBlock.list", data["cdn.conf"])
+        self.assertIn(b"AdBlock.list,REJECT", data["cdn-ad.conf"])
+        data["cdn.conf"] = data["cdn.conf"].replace(mirror.encode(), raw.encode())
+        with self.assertRaises(ValueError):
+            delivery.check_alternates(data, raw)
+
+    def test_standalone_has_no_remote_tables_or_update_url(self):
+        raw = build.public_root("test/repo", "main")
+        data = {f"rules/{i}.list": b"DOMAIN,example.org\nIP-ASN,123,no-resolve" for i in range(36)}
+        lines = [f"update-url = {raw}enhanced.conf", "[Rule]",
+                 *(f"RULE-SET,{raw}{k},PROXY" for k in data), "FINAL,PROXY,force-remote-dns"]
+        offline = delivery.standalone("\n".join(lines), data, raw)
+        self.assertNotIn(b"RULE-SET,", offline)
+        self.assertNotIn(b"update-url", offline)
+        self.assertEqual(offline.count(b"DOMAIN,example.org,PROXY\nIP-ASN,123,PROXY,no-resolve"), 36)
+        self.assertTrue(offline.endswith(b"FINAL,PROXY,force-remote-dns\n"))
 
     def test_partial_download_retried(self):
         from http.client import IncompleteRead
