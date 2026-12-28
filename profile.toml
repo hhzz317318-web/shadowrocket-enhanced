@@ -1,0 +1,62 @@
+# 公开设置。仅填写策略名称、规则与公开域名。不要填写私人节点或订阅地址。
+# 验证后重新生成两版配置。自动组使用 Shadowrocket 现有节点。
+[probe]
+interval = 600
+timeout = 5
+tolerance = 80
+exclude = '剩余流量|到期时间|套餐到期|重置时间|距离下次|流量重置|过期时间|官网地址|官方网址|订阅链接|流量耗尽|已用流量|剩餘流量|到期時間|traffic left|expire date'
+
+[regions]
+"美国手选" = '🇺🇸|美国|美國|洛杉矶|洛杉磯|西雅图|纽约|紐約|圣何塞|United States|Los Angeles|New York|Seattle|(?<![a-z])usa?(?![a-z])'
+"香港优选" = '🇭🇰|香港|深港|沪港|京港|Hong *Kong|(?<![a-z])hk(?![a-z])'
+"日本优选" = '🇯🇵|日本|东京|東京|大阪|Japan|Tokyo|Osaka|(?<![a-z])jp(?![a-z])'
+"新加坡优选" = '🇸🇬|新加坡|狮城|獅城|Singapore|(?<![a-z])sg(?![a-z])'
+"台湾优选" = '🇹🇼|台湾|台灣|臺灣|台北|臺北|Taiwan|Taipei|(?<![a-z])tw(?![a-z])'
+
+# PROXY 跟随首页。AI固定可单独选定一个节点。地区组匹配节点备注。
+# 需要固定出口的服务不默认轮换。通用代理按节点顺序故障切换。
+[defaults]
+"通用代理" = "故障转移"
+"AI服务" = "PROXY"
+"谷歌服务" = "通用代理"
+"YouTube" = "通用代理"
+"Netflix" = "PROXY"
+"海外影音" = "通用代理"
+"TikTok" = "PROXY"
+"Telegram" = "自动优选"
+"开发平台" = "通用代理"
+"微软服务" = "通用代理"
+"OneDrive" = "DIRECT"
+"游戏平台" = "通用代理"
+
+# 去广告版优先放行。每条都明确指定出口，避免误把登录或验证流量改为直连。
+# 不对整个广告平台或统计服务放行。
+[exceptions]
+allow = [
+  "DOMAIN-SUFFIX,r.openai.com,AI服务",
+  "DOMAIN,auth.openai.com,AI服务",
+  "DOMAIN,api.openai.com,AI服务",
+  "DOMAIN,auth.anthropic.com,AI服务",
+  "DOMAIN,challenges.cloudflare.com,AI服务",
+  "DOMAIN,login.microsoftonline.com,微软服务",
+  "DOMAIN,apps.apple.com,DIRECT",
+  "DOMAIN,idmsa.apple.com,DIRECT",
+  "DOMAIN,login.weixin.qq.com,DIRECT",
+]
+
+# 常规覆盖规则排在广告拦截之后。OneDrive 只处理个人云盘域名。
+routes = [
+  "DOMAIN,cn.bing.com,DIRECT",
+  "DOMAIN-SUFFIX,bing.com.cn,DIRECT",
+  "DOMAIN-SUFFIX,qwen.ai,DIRECT",
+  "DOMAIN-SUFFIX,qwen.com,DIRECT",
+  "DOMAIN-SUFFIX,qwenlm.ai,DIRECT",
+  "DOMAIN-SUFFIX,deepseek.com,DIRECT",
+  "DOMAIN-SUFFIX,doubao.com,DIRECT",
+  "DOMAIN-SUFFIX,ip.cn,DIRECT",
+  "DOMAIN-SUFFIX,onedrive.com,OneDrive",
+  "DOMAIN-SUFFIX,onedrive.live.com,OneDrive",
+  "DOMAIN-SUFFIX,1drv.com,OneDrive",
+  "DOMAIN-SUFFIX,1drv.ms,OneDrive",
+  "DOMAIN-SUFFIX,onedriveusercontent.com,OneDrive",
+]

@@ -1,0 +1,9 @@
+.cache/
+.venv/
+__pycache__/
+*.py[cod]
+*.zip
+local/
+.env*
+*.local.*
+*.log

@@ -1,0 +1,66 @@
+name: Enhanced profiles
+
+on:
+  schedule:
+    - cron: '23 9 * * *'   # 计划在北京时间 17:23 同步
+    - cron: '41 13 * * 0'  # 周日 21:41 单独复核公开文件
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/update.yml'
+      - '*.py'
+      - 'tests/**'
+      - 'general.conf.in'
+      - 'profile.toml'
+      - 'bank-direct.list'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: enhanced-profiles
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref_name == github.event.repository.default_branch && github.event.schedule != '41 13 * * 0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Test the builder
+        run: python3 -m unittest discover -s tests -v
+      - name: Build and verify both profiles from one upstream revision
+        run: python3 build.py --repo "$GITHUB_REPOSITORY" --branch "$GITHUB_REF_NAME"
+      - name: Publish the validated set in a single commit
+        run: |
+          set -euo pipefail
+          git add -- dist/enhanced.conf dist/enhanced-ad.conf dist/manifest.json dist/rules/*.list
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Sync verified profiles and rules'
+            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+          fi
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          m = json.loads(Path("dist/manifest.json").read_text())
+          print("## 手机订阅地址")
+          for title, filename in [("基础版", "enhanced.conf"), ("去广告版", "enhanced-ad.conf")]:
+              print(f"- [{title}]({m['update_root']}{filename})")
+          print("\n上游提交", m["revision"])
+          print("\n检查结果", m["checks"])
+          PY
+  health:
+    if: github.event.schedule == '41 13 * * 0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Verify published profiles, manifest and all rule sets
+        run: python3 verify.py
