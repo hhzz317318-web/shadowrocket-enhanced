@@ -1,4 +1,5 @@
 {
+  "cdn_root": "https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/",
   "checks": {
     "domain_assertions": 82,
     "groups": 20,
@@ -45,9 +46,12 @@
     "Zhihu": 9
   },
   "sha256": {
+    "cdn-ad.conf": "f2c53240aa7de7a8ef2e923c0a993e82aa376464372443c1e43fe896c8f5b7ec",
+    "cdn.conf": "2d39dca60be481461e1ad94e3036cb46f8b61206a8f80afae073e0d577cd80fb",
     "enhanced-ad.conf": "09acf07d6c43f99c0341fc3d5a5a8d0fe26803e10f0559b8625cb5941ad80fc3",
     "enhanced.conf": "affa1a3d114c0e64bbcbcff12886b7a4af133cbb6cc70396b70dd5a122c34bea",
     "rules/AI.list": "8124bbdd2f5065d9d58741db5981109b28e748f9f32d0f8266793445544d2cec",
+    "rules/AdBlock.list": "800ce1ae2a65556903d00b18b123fa4700b4cf99d54aeaa08ee88d9a1365432d",
     "rules/Amazon.list": "129bf15f7e8633d7e84b881f7845051c2b5a4e89392b24152fb661ebf22d83de",
     "rules/Apple.list": "06c9fb36e23bd020ce1a69dd12f032d7da23f4dd92ae1ded24db367499f6cb38",
     "rules/Baidu.list": "525f199a391cde31e2c5642acc5233c2c234dc2c01723ffd9198c212360ba235",
