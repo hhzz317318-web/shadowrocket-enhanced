@@ -7,7 +7,7 @@ import tomllib
 from uuid import uuid4
 
 import upstream as up
-from delivery import PROFILES, add_cdn
+from delivery import PROFILES, add_alternates
 from upstream import require
 from verify import verify
 
@@ -76,7 +76,7 @@ def public_root(repo, branch):
     require(re.fullmatch(r"[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+", repo)
             and repo.lower() != up.REPO.lower() and ".." not in repo, "发布仓库名称无效")
     require(re.fullmatch(r"[\w.-]+", branch) and ".." not in branch, "请使用单段默认分支名")
-    return f"https://raw.githubusercontent.com/{repo}/{branch}/dist/"
+    return f"https://cdn.jsdelivr.net/gh/{repo}@{branch}/dist/"
 
 
 def routing(profile, source, base_url):
@@ -94,7 +94,7 @@ def routing(profile, source, base_url):
     ads = [s for s in source.ads if s.split(",")[1] not in allowed]
     head = ["[Rule]", "# 账户与登录例外", *allow, "# 汇丰及 PayMe 专用域名", *bank]
     tail = ["# 国内服务修正和个人云盘", *regular, "# 保持上游 36 张规则表的相对顺序"]
-    rule_root = base_url + "rules/" if base_url else up.RAW
+    rule_root = base_url + "rules/" if base_url else up.CDN_RULES
     for name in up.NAMES:
         action = "DIRECT" if name in up.DIRECT else POLICIES.get(name, "通用代理")
         tail.append(f"RULE-SET,{rule_root}{name}.list,{action}")
@@ -123,9 +123,10 @@ def generate(source, base_url):
     if base_url:
         files.update({f"rules/{n}.list": data for n, data in source.rules.items()})
     checks = verify(files, source.rules, base_url)
-    mirror = add_cdn(files, base_url, ads) if base_url else None
+    if base_url:
+        add_alternates(files, base_url, ads)
     info = {"upstream": up.REPO, "revision": source.revision,
-            "update_root": base_url, "cdn_root": mirror, "rule_counts": source.counts,
+            "update_root": base_url, "cdn_root": base_url, "rule_counts": source.counts,
             "source_rejects": len(source.ads), "checks": checks,
             "sha256": {p: up.digest(data) for p, data in files.items()}}
     files["manifest.json"] = (json.dumps(info, ensure_ascii=False, indent=2,
@@ -168,7 +169,7 @@ def main():
     for name in FILES:
         print((base_url or "local/") + name)
         if base_url:
-            print(json.loads(files["manifest.json"])["cdn_root"] + PROFILES[name])
+            print(base_url + PROFILES[name])
 
 
 if __name__ == "__main__":

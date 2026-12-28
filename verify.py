@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 import re
 
-from delivery import PROFILES, cdn_root
-from upstream import RAW, active, digest, download, require
+from delivery import check_cdn_root
+from upstream import CDN_RULES, NAMES, active, digest, download, require
 
 # Expected first routing decisions, not measurements of the selected server's IP.
 CASES = {
@@ -119,8 +119,7 @@ def check_cases(lines, tables, root, cases, groups):
             for d in matches:
                 require(cases[d] == action, f"{d} 预期 {cases[d]}，命中 {action} ({name})")
                 pending.remove(d)
-    require(len(refs) == 36 and len(set(refs)) == 36 and refs[-2:] == ["SupplementA", "SupplementP"],
-            "规则表缺失或重复")
+    require(refs == NAMES, "规则表缺失、重复或顺序异常")
     require(pending == {d for d, target in cases.items() if target == "GEOIP"},
             f"分流样本未命中 {sorted(pending)}")
 
@@ -137,10 +136,13 @@ def suffixes(value, pending):
 
 
 def verify(files, mirrors, base_url):
+    if base_url:
+        check_cdn_root(base_url)
     tables = {name: active(data.decode()) for name, data in mirrors.items()}
-    rule_root = base_url + "rules/" if base_url else RAW
+    rule_root = base_url + "rules/" if base_url else CDN_RULES
     previous = None
     for file, cases in (("enhanced.conf", CASES), ("enhanced-ad.conf", AD_CASES)):
+        require(b"raw.githubusercontent.com" not in files[file], f"{file} 残留 GitHub Raw 依赖")
         lines = active(files[file].decode())
         require([s for s in lines if s.startswith("[")] ==
                 ["[General]", "[Proxy Group]", "[Rule]", "[Host]"], "多余或缺失的配置区段")
@@ -164,30 +166,20 @@ def verify(files, mirrors, base_url):
 
 
 def check_online(folder):
-    """Compare published Raw data to this exact build, independent of remote manifests."""
+    """Check all profiles and rules at the same jsDelivr URLs used by the phone."""
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     root = manifest["update_root"]
-    require(root and root.startswith("https://raw.githubusercontent.com/"), "发布地址异常")
+    check_cdn_root(root)
+    require(root == manifest["cdn_root"], "主配置与规则的发布地址不一致")
 
     def check(path):
         data = (folder / path).read_bytes()
         expected = manifest["sha256"].get(path, digest(data))
         require(digest(data) == expected and
-                digest(download(root + path, 8_000_000)) == expected, f"线上与本地不符 {path}")
+                digest(download(root + path, 8_000_000)) == expected, f"CDN 缓存滞后或内容不同 {path}")
 
     with ThreadPoolExecutor(max_workers=4) as executor:
         list(executor.map(check, [*manifest["sha256"], "manifest.json"]))
-        if manifest.get("cdn_root"):
-            mirror = cdn_root(root)
-            require(mirror == manifest["cdn_root"], "备用地址异常")
-
-            def check_cdn(path):
-                data = download(mirror + path, 8_000_000)
-                require(digest(data) == manifest["sha256"][path],
-                        f"备用线路缓存滞后或内容不同 {path}")
-
-            list(executor.map(check_cdn, [*PROFILES.values(),
-                                          *(x for x in manifest["sha256"] if x.startswith("rules/"))]))
     print("线上配置、规则与清单校验通过")
 
 

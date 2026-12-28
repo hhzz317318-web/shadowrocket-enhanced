@@ -69,43 +69,58 @@ class TestBuilder(unittest.TestCase):
         head, ads, tail = build.routing(self.profile, src, None)
         self.assertIn("DOMAIN-SUFFIX,r.openai.com,AI服务", head)
         self.assertEqual(ads, ["DOMAIN-SUFFIX,ads.example.org,REJECT"])
-        self.assertEqual(36, sum(s.startswith("RULE-SET," + upstream.RAW) for s in tail))
+        self.assertNotIn("raw.githubusercontent.com", "\n".join(tail))
+        self.assertEqual(36, sum(s.startswith("RULE-SET," + upstream.CDN_RULES) for s in tail))
 
     def test_self_hosted_urls(self):
         base = build.public_root("example/enhanced", "main")
-        self.assertEqual(base, "https://raw.githubusercontent.com/example/enhanced/main/dist/")
+        self.assertEqual(base, "https://cdn.jsdelivr.net/gh/example/enhanced@main/dist/")
+        delivery.check_cdn_root(base)
+        with self.assertRaises(ValueError):
+            delivery.check_cdn_root("https://raw.githubusercontent.com/example/enhanced/main/dist/")
         self.assertIsNone(build.public_root(None, "main"))
         for repo in (upstream.REPO, "bad/../input", "invalid", "example/x\nfoo"):
             with self.assertRaises(ValueError):
                 build.public_root(repo, "main")
 
-    def test_cdn_rewrites_every_dependency_and_preserves_ad_flags(self):
-        raw = build.public_root("demo/sr", "main")
-        mirror = "https://cdn.jsdelivr.net/gh/demo/sr@main/dist/"
+    def test_all_rules_use_jsdelivr_and_keep_their_order(self):
+        source = upstream.Source("a" * 40, {}, {}, [])
+        hosted = build.public_root("demo/sr", "release")
+        for root, expected in [(hosted, "https://cdn.jsdelivr.net/gh/demo/sr@release/dist/rules/"),
+                               (None, f"https://cdn.jsdelivr.net/gh/{upstream.REPO}@main/rules/")]:
+            _, _, tail = build.routing(self.profile, source, root)
+            refs = [s.split(",")[1] for s in tail if s.startswith("RULE-SET,")]
+            self.assertEqual(refs, [expected + name + ".list" for name in upstream.NAMES])
+            self.assertEqual(len(set(refs)), 36)
+            self.assertIn("RULE-SET," + expected + "China.list,DIRECT", tail)
+            self.assertIn("RULE-SET," + expected + "Global.list,通用代理", tail)
+
+    def test_cdn_preserves_update_urls_and_ad_flags(self):
+        mirror = build.public_root("demo/sr", "main")
         ads = ["DOMAIN-SUFFIX,ad.example.org,REJECT", "IP-CIDR,192.0.2.0/24,REJECT,no-resolve"]
         data = {}
         for name in delivery.PROFILES:
             block = ads if name == "enhanced-ad.conf" else []
-            data[name] = "\n".join([f"update-url = {raw}{name}", "[Rule]", *block,
-                                    f"RULE-SET,{raw}rules/AI.list,AI服务"]).encode()
-        self.assertEqual(mirror, delivery.add_cdn(data, raw, ads))
+            data[name] = "\n".join([f"update-url = {mirror}{name}", "[Rule]", *block,
+                                    f"RULE-SET,{mirror}rules/AI.list,AI服务"]).encode()
+        delivery.add_alternates(data, mirror, ads)
         self.assertIn(b"IP-CIDR,192.0.2.0/24,no-resolve", data[delivery.BLOCK])
-        for name in delivery.PROFILES.values():
+        for name in (*delivery.PROFILES, *delivery.PROFILES.values()):
             self.assertIn(f"update-url = {mirror}{name}".encode(), data[name])
             self.assertIn(f"RULE-SET,{mirror}rules/AI.list".encode(), data[name])
             self.assertNotIn(b"raw.githubusercontent.com", data[name])
         self.assertNotIn(b"AdBlock.list", data["cdn.conf"])
         self.assertIn(b"AdBlock.list,REJECT", data["cdn-ad.conf"])
-        data["cdn.conf"] = data["cdn.conf"].replace(mirror.encode(), raw.encode())
+        data["cdn.conf"] = data["cdn.conf"].replace(b"cdn.jsdelivr.net", b"raw.githubusercontent.com")
         with self.assertRaises(ValueError):
-            delivery.check_alternates(data, raw)
+            delivery.check_alternates(data, mirror)
 
     def test_standalone_has_no_remote_tables_or_update_url(self):
-        raw = build.public_root("test/repo", "main")
+        root = build.public_root("test/repo", "main")
         data = {f"rules/{i}.list": b"DOMAIN,example.org\nIP-ASN,123,no-resolve" for i in range(36)}
-        lines = [f"update-url = {raw}enhanced.conf", "[Rule]",
-                 *(f"RULE-SET,{raw}{k},PROXY" for k in data), "FINAL,PROXY,force-remote-dns"]
-        offline = delivery.standalone("\n".join(lines), data, raw)
+        lines = [f"update-url = {root}enhanced.conf", "[Rule]",
+                 *(f"RULE-SET,{root}{k},PROXY" for k in data), "FINAL,PROXY,force-remote-dns"]
+        offline = delivery.standalone("\n".join(lines), data, root)
         self.assertNotIn(b"RULE-SET,", offline)
         self.assertNotIn(b"update-url", offline)
         self.assertEqual(offline.count(b"DOMAIN,example.org,PROXY\nIP-ASN,123,PROXY,no-resolve"), 36)
@@ -136,7 +151,8 @@ class TestBuilder(unittest.TestCase):
             root = Path(d)
             data = b"old"
             (root / "example.list").write_bytes(data)
-            manifest = {"update_root": build.public_root("example/enhanced", "main"),
+            base = build.public_root("example/enhanced", "main")
+            manifest = {"update_root": base, "cdn_root": base,
                         "sha256": {"example.list": upstream.digest(data)}}
             (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf8")
             with patch("verify.download", return_value=b"new"), self.assertRaises(ValueError):

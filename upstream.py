@@ -13,7 +13,9 @@ from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 REPO = "johnnyliat/shadowrocket-lazy-dns-split"
+# The upstream archive still contains Raw URLs. Only compare these strings.
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/rules/"
+CDN_RULES = f"https://cdn.jsdelivr.net/gh/{REPO}@main/rules/"
 NAMES = """AI YouTube Netflix Disney HBO Spotify Telegram PayPal Twitter Facebook Amazon
 Sony Nintendo Epic SteamCN Steam Game GitHub Microsoft Google Apple BiliBili NetEaseMusic
 Baidu DouBan WeChat Sina Zhihu XiaoHongShu DouYin TikTok Global China Lan SupplementA

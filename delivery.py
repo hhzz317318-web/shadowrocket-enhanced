@@ -9,11 +9,10 @@ PROFILES = {"enhanced.conf": "cdn.conf", "enhanced-ad.conf": "cdn-ad.conf"}
 BLOCK = "rules/AdBlock.list"
 
 
-def cdn_root(raw_root):
-    match = re.fullmatch(r"https://raw\.githubusercontent\.com/([^/]+/[^/]+)/([^/]+)/dist/", raw_root)
-    require(match, "无法识别 GitHub 规则地址")
-    repo, branch = match.groups()
-    return f"https://cdn.jsdelivr.net/gh/{repo}@{branch}/dist/"
+def check_cdn_root(root):
+    require(root and ".." not in root and re.fullmatch(
+        r"https://cdn\.jsdelivr\.net/gh/[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+@[\w.-]+/dist/", root),
+        "配置与规则必须使用 jsDelivr 仓库地址")
 
 
 def with_policy(entry, policy):
@@ -23,24 +22,22 @@ def with_policy(entry, policy):
     return entry + "," + policy
 
 
-def add_cdn(files, raw_root, ads):
-    root = cdn_root(raw_root)
+def add_alternates(files, root, ads):
     block = "\n".join(s.replace(",REJECT", "", 1) for s in ads) + "\n"
     require(check_table("AdBlock", block) == len(ads), "广告表格式有误")
     files[BLOCK] = block.encode()
     for original, alternate in PROFILES.items():
-        content = files[original].decode().replace(raw_root, root)
+        content = files[original].decode()
         content = content.replace(f"update-url = {root}{original}", f"update-url = {root}{alternate}")
         if original == "enhanced-ad.conf":
             content = content.replace("\n".join(ads), f"RULE-SET,{root}{BLOCK},REJECT", 1)
         files[alternate] = content.encode()
-    check_alternates(files, raw_root)
-    return root
+    check_alternates(files, root)
 
 
-def check_alternates(files, raw_root):
+def check_alternates(files, root):
     """Restore the small CDN profiles to their inline source and compare exactly."""
-    root = cdn_root(raw_root)
+    check_cdn_root(root)
     for original, alternate in PROFILES.items():
         payload = files[alternate]
         require(len(payload) < 64000 and b"raw.githubusercontent.com" not in payload,
@@ -52,8 +49,8 @@ def check_alternates(files, raw_root):
             inline = "\n".join(with_policy(s, "REJECT") for s in active(files[BLOCK].decode()))
             content = content.replace(f"RULE-SET,{root}{BLOCK},REJECT", inline, 1)
         restored = content.replace(f"update-url = {root}{alternate}", f"update-url = {root}{original}")
-        require(restored.replace(root, raw_root).encode() == files[original],
-                f"{alternate} 与主线路规则或策略不一致")
+        require(restored.encode() == files[original],
+                f"{alternate} 与原配置规则或策略不一致")
 
 
 def standalone(config, tables, root):
