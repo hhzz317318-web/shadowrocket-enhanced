@@ -48,8 +48,8 @@
   "sha256": {
     "cdn-ad.conf": "f2c53240aa7de7a8ef2e923c0a993e82aa376464372443c1e43fe896c8f5b7ec",
     "cdn.conf": "2d39dca60be481461e1ad94e3036cb46f8b61206a8f80afae073e0d577cd80fb",
-    "enhanced-ad.conf": "09acf07d6c43f99c0341fc3d5a5a8d0fe26803e10f0559b8625cb5941ad80fc3",
-    "enhanced.conf": "affa1a3d114c0e64bbcbcff12886b7a4af133cbb6cc70396b70dd5a122c34bea",
+    "enhanced-ad.conf": "a7e13fb86b2211125a33880826897f1f43952fc0081c4f9b3820a568ae0490dd",
+    "enhanced.conf": "837f6ff61da02f3dd422f64be935544cd633bb7f972521df4dbdf1f3f4a9aecc",
     "rules/AI.list": "8124bbdd2f5065d9d58741db5981109b28e748f9f32d0f8266793445544d2cec",
     "rules/AdBlock.list": "800ce1ae2a65556903d00b18b123fa4700b4cf99d54aeaa08ee88d9a1365432d",
     "rules/Amazon.list": "129bf15f7e8633d7e84b881f7845051c2b5a4e89392b24152fb661ebf22d83de",
@@ -89,6 +89,6 @@
     "rules/Zhihu.list": "4144465b0a9fbdd11c09ec4756a41fab9a72f5e7c99eb4423ed239987ec964ec"
   },
   "source_rejects": 61245,
-  "update_root": "https://raw.githubusercontent.com/hhzz317318-web/shadowrocket-enhanced/main/dist/",
+  "update_root": "https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/",
   "upstream": "johnnyliat/shadowrocket-lazy-dns-split"
 }
