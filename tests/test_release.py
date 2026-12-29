@@ -77,6 +77,26 @@ class TestRelease(unittest.TestCase):
             release.check_site(self.url, self.bundle, repair=True, delays=(0, 0))
             refresh.assert_not_called()
 
+    def test_slow_cdn_can_catch_up_after_two_stale_refreshes(self):
+        clock = 0
+        purged_at = []
+
+        def advance(seconds):
+            nonlocal clock
+            clock += seconds
+
+        def fetch(url, limit):
+            return b"new" if len(purged_at) >= 3 else b"old"
+
+        with patch("release.time.sleep", side_effect=advance), \
+                patch("release.time.monotonic", side_effect=lambda: clock), \
+                patch("release.request_bytes", side_effect=fetch), \
+                patch("release.purge", side_effect=lambda root, path: purged_at.append(clock)):
+            release.check_site(self.url, self.bundle, repair=True, delays=release.CDN_DELAYS)
+        self.assertEqual(len(purged_at), 3)
+        self.assertTrue(all(b - a >= 300 for a, b in zip(purged_at, purged_at[1:])))
+        self.assertGreater(clock, purged_at[-1])
+
     def test_missing_file_is_retried_and_rechecked_even_after_throttling(self):
         missing = HTTPError(self.url + self.path, 404, "missing", {}, None)
         with patch("release.request_bytes", side_effect=[missing, b"new"]), \

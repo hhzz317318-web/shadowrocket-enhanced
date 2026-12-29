@@ -54,7 +54,7 @@ jobs:
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Check public downloads and refresh stale jsDelivr files
         id: cdn
-        timeout-minutes: 18
+        timeout-minutes: 20
         run: python3 release.py refresh
       - name: Restore only this run's generated files if the post-publish check failed
         if: failure() && steps.cdn.outcome == 'failure' && steps.publish.outputs.published != ''

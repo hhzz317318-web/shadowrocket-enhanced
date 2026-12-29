@@ -17,6 +17,9 @@ from upstream import request_bytes, require
 ROOT = Path(__file__).resolve().parent
 SERVED = frozenset((*PUBLIC_FILES, "manifest.json"))
 NETWORK_ERRORS = (OSError, HTTPException)
+# Let the new branch tip propagate before the first purge. Allow four refresh
+# windows over 16.5 minutes, with a final download after the last invalidation.
+CDN_DELAYS = (15, 10, 35, 90, 180, 30, 120, 165, 30, 120, 165, 30)
 
 
 def compare(url, expected):
@@ -126,7 +129,7 @@ def main():
         require(f"{owner}/{repo}" == os.environ["GITHUB_REPOSITORY"]
                 and branch == os.environ["GITHUB_REF_NAME"], "仓库或发布分支不一致")
     if args.action in ("refresh", "restore"):
-        check_site(root, files, repair=True, delays=(0, 10, 35, 90, 180, 30))
+        check_site(root, files, repair=True, delays=CDN_DELAYS)
         return
     pages, site = backup_site(root, files)
     if args.action == "stage":
