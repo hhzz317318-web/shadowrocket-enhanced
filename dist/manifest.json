@@ -2,7 +2,7 @@
   "cdn_root": "https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/",
   "checks": {
     "domain_assertions": 82,
-    "groups": 21,
+    "groups": 20,
     "rejects": 61641,
     "tables": 36
   },
@@ -47,10 +47,10 @@
     "Zhihu": 9
   },
   "sha256": {
-    "cdn-ad.conf": "6f74dee08cedf7b1b6ca8692afae58bc75d229f4337240684b6c5a0afcbafade",
-    "cdn.conf": "f7f1cc53448212311cc2117ee88f736cd42a5d3bb11c3a6c8869b77365c55e92",
-    "enhanced-ad.conf": "a88af7d1b8a5173f6f13af04c8d2104a3dccfba40b4732665ea8368de7bd8958",
-    "enhanced.conf": "3e4afe5e3d96350813fd20ce1ffca13974ff1e59e26c984ade43bc35570a82fe",
+    "cdn-ad.conf": "38b93e8c4f9a9e9092c6cfdff9bc60823111c4737f7ee731b20c89bcaf84afc6",
+    "cdn.conf": "8bd6f3db710492b90e588fe3311a0a6ca3ee187a66729046b319ed17a0b00b3d",
+    "enhanced-ad.conf": "8f31480404922c46439bc0413ee47f2a0d47fb26117f5db190c8762bcc2d9c2d",
+    "enhanced.conf": "2c24e973523a68d9d61c6390c09390bb51d17b3c047a0d5f82125e7b373a124a",
     "rules/AI.list": "debd4d80d71c5ec20fae9c31b0407066a00dc49f4fc57f052773195c64da5c51",
     "rules/AdBlock.list": "a1047b23371b5c97dee0c1303ca55982c6281be6d0dc2fb619f89ff4ba469351",
     "rules/Amazon.list": "129bf15f7e8633d7e84b881f7845051c2b5a4e89392b24152fb661ebf22d83de",
@@ -90,7 +90,7 @@
     "rules/Zhihu.list": "4144465b0a9fbdd11c09ec4756a41fab9a72f5e7c99eb4423ed239987ec964ec"
   },
   "source_rejects": 61642,
-  "synced_at": "2026-12-29T20:59:24+08:00",
+  "synced_at": "2026-12-29T20:27:58+08:00",
   "update_root": "https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/",
   "upstream": "johnnyliat/shadowrocket-lazy-dns-split"
 }

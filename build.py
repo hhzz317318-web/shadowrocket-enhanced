@@ -24,7 +24,6 @@ POLICIES = {
     "Steam": "游戏平台", "Game": "游戏平台",
 }
 TEST_URL = "https://www.gstatic.com/generate_204"
-PICKED_FALLBACK = "自选故障转移"
 
 
 def groups(profile):
@@ -36,11 +35,11 @@ def groups(profile):
     regions = profile["regions"]
     result = []
 
-    def add_pool(name, kind, include="", *, name_pattern=".+"):
+    def add_pool(name, kind, include=""):
         regex = f"(?i)^(?!.*(?:{exclude}))"
         if include:
             regex += f"(?=.*(?:{include}))"
-        regex += name_pattern + "$"
+        regex += ".+$"
         require(not any(x in regex for x in (",", "\n", "\r", "#")), "筛选表达式包含非法分隔符")
         re.compile(regex)
         options = [kind]
@@ -56,8 +55,6 @@ def groups(profile):
     add_pool("AI固定", "select")
     for name, regex in regions.items():
         add_pool(name, "select" if name.endswith("手选") else "url-test", regex)
-    # Only tagged local remarks belong here. Never append a global fallback.
-    add_pool(PICKED_FALLBACK, "fallback", name_pattern=r"SRFB-\S.*")
     for name, selected in profile["defaults"].items():
         choices = ["PROXY", "故障转移", "自动优选", *regions]
         if name != "通用代理":
@@ -68,7 +65,6 @@ def groups(profile):
             choices.append("DIRECT")
         if name == "OneDrive":
             choices.append("微软服务")
-        choices.append(PICKED_FALLBACK)
         require(selected in choices, f"{name} 的默认策略不可用")
         choices.remove(selected)
         result.append(f"{name} = select,{selected}," + ",".join(choices)
