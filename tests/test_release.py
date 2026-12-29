@@ -104,6 +104,31 @@ class TestRelease(unittest.TestCase):
             release.check_site(self.url, self.bundle, repair=True, delays=(0, 0))
             refresh.assert_called_once_with(self.url, self.path)
 
+    def test_throttling_reset_delays_purges_but_not_download_checks(self):
+        clock = 0
+        downloads, purges = [], []
+        key = urlsplit(self.url + self.path).path
+
+        def advance(seconds):
+            nonlocal clock
+            clock += seconds
+
+        def fetch(url, limit, **kwargs):
+            if url == "https://purge.jsdelivr.net" + key:
+                purges.append(clock)
+                item = ({"throttled": True, "throttlingReset": 595} if len(purges) == 1
+                        else {"throttled": False, "providers": {"test": True}})
+                return json.dumps({"status": "finished", "paths": {key: item}}).encode()
+            downloads.append(clock)
+            return b"new" if len(purges) == 2 else b"old"
+
+        with patch("release.time.sleep", side_effect=advance), \
+                patch("release.time.monotonic", side_effect=lambda: clock), \
+                patch("release.request_bytes", side_effect=fetch):
+            release.check_site(self.url, self.bundle, repair=True, delays=(0, 315, 315, 30))
+        self.assertEqual(purges, [0, 630])
+        self.assertEqual(downloads, [0, 315, 630, 660])
+
     def test_purge_success_cannot_hide_a_bad_download(self):
         with patch("release.request_bytes", return_value=b"stale"), patch("release.purge") as refresh:
             with self.assertRaisesRegex(ValueError, "AI.list"):

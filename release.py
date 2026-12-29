@@ -22,6 +22,12 @@ NETWORK_ERRORS = (OSError, HTTPException)
 CDN_DELAYS = (15, 10, 35, 90, 180, 30, 120, 165, 30, 120, 165, 30)
 
 
+class PurgeThrottled(ValueError):
+    def __init__(self, retry_after):
+        self.retry_after = retry_after
+        super().__init__(f"jsDelivr 限流，{retry_after} 秒后才能再次请求刷新")
+
+
 def compare(url, expected):
     """Return a reason and whether the response is evidence of a stale cache."""
     try:
@@ -44,6 +50,9 @@ def purge(root, path):
     key = urlsplit(root + path).path
     reply = json.loads(request_bytes("https://purge.jsdelivr.net" + key, 64_000, timeout=12))
     item = reply.get("paths", {}).get(key, {})
+    reset = item.get("throttlingReset")
+    if item.get("throttled") is True and type(reset) is int and 0 < reset <= 86400:
+        raise PurgeThrottled(reset)
     providers = item.get("providers", {})
     require(reply.get("status") == "finished" and item.get("throttled") is False
             and providers and all(v is True for v in providers.values()), "缓存刷新受限或尚未完成")
@@ -55,7 +64,7 @@ def check_site(root, files, *, repair=False, delays=(0, 5, 20)):
         check_cdn_root(root)
         require(set(files) <= SERVED, "刷新列表包含未知文件")
     pending = list(files)
-    last_purge = {}
+    next_purge = {}
     for attempt, delay in enumerate(delays, start=1):
         if delay:
             time.sleep(delay)
@@ -75,12 +84,15 @@ def check_site(root, files, *, repair=False, delays=(0, 5, 20)):
             # A timeout alone gives no reason to evict a potentially good copy.
             # Origin caches can take minutes to settle after a push.
             for path, (_, stale) in errors.items():
-                if not stale or time.monotonic() - last_purge.get(path, -float("inf")) < 300:
+                if not stale or time.monotonic() < next_purge.get(path, -float("inf")):
                     continue
-                last_purge[path] = time.monotonic()
+                next_purge[path] = time.monotonic() + 300
                 try:
                     purge(root, path)
                     print(f"已请求刷新 {path}", flush=True)
+                except PurgeThrottled as exc:
+                    next_purge[path] = time.monotonic() + exc.retry_after + 1
+                    print(f"{path} {exc}，期间继续校验下载内容。", flush=True)
                 except (OSError, HTTPException, ValueError, AttributeError) as exc:
                     print(f"未确认刷新 {path}，稍后以下载结果为准。{exc}", flush=True)
     raise ValueError(f"{root} 校验失败 " + ", ".join(pending))
