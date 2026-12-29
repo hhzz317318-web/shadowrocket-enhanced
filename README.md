@@ -4,7 +4,7 @@
 
 ## 导入
 
-所有配置、规则集和后续更新均通过 jsDelivr 下载。完整保留 36 张分流表，包括 Global 和 China。下面两个配置文件都约 13 KB，去广告版会另行下载一张广告表。CDN 缓存可能使更新稍有延迟。
+平时使用 **jsDelivr 主线路**。完整保留 36 张分流表，包括 Global 和 China。下面两个配置文件都约 13 KB，去广告版会另行下载一张广告表。已经正常使用的配置无需重新导入。
 
 | [基础版](https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/cdn.conf) | [去广告版](https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/cdn-ad.conf) |
 | :---: | :---: |
@@ -12,6 +12,16 @@
 | 36 张规则表 | 36 张分流表与 1 张广告表 |
 
 **从 GitHub Raw 切换** 如果旧链接超时，请保留旧文件，在下方「手机操作」中按步骤添加上面的链接并选择「使用配置」。只刷新旧文件中的规则集不会改掉下载地址。已使用本仓库的 `cdn.conf` 或 `cdn-ad.conf` 可继续使用原地址。
+
+### GitHub Pages 备用线路
+
+主线路下载超时或多张规则表反复失败时，保留原文件，添加同版本的备用链接并点 **使用配置**。备用版的主配置、全部规则表和后续更新独立走 GitHub Pages。规则顺序、DNS、策略组和广告例外与主线路一致。
+
+| [基础版备用](https://hhzz317318-web.github.io/shadowrocket-enhanced/backup.conf) | [去广告版备用](https://hhzz317318-web.github.io/shadowrocket-enhanced/backup-ad.conf) |
+| :---: | :---: |
+| <img src="docs/backup.png" width="210" alt="基础版 GitHub Pages 二维码"> | <img src="docs/backup-ad.png" width="210" alt="去广告版 GitHub Pages 二维码"> |
+
+**切换需要手动操作一次。** 两条线路使用独立文件名。在「配置」中选中要使用的文件即可切换，切换后核对代理分组选择。主线路异常时，备用线路可能暂时停留在上次通过校验的版本。[备用下载页](https://hhzz317318-web.github.io/shadowrocket-enhanced/)
 
 ### 兼容原文件名的 jsDelivr 链接
 
@@ -55,7 +65,10 @@
 
 1. 锁定上游当前提交，只读下载一份归档。按上游清单核对两版配置和 36 张规则表的 SHA-256，不执行上游代码。
 2. 检查规则类型、顺序、IP 规则的 no-resolve 标记、广告库差异与规模。只取规则数据，DNS、分组和例外由本仓库管理。
-3. 核对分组引用、DNS、去广告差异与实际规则顺序下的代表域名。把单独的广告表展开并统一自更新文件名后，两套文件的内容必须逐字节相同。测试或生成失败时不推送。成功后一次提交配置、规则表和[校验清单](dist/manifest.json)。这些检查不能替代手机实测。
+3. 核对分组引用、DNS、去广告差异与实际规则顺序下的代表域名。展开广告表并统一自更新文件名后，配置必须逐字节相同。备用版只改下载和自更新地址，逐字节还原核对。测试或生成失败时不推送。
+4. 发布后从 jsDelivr 下载 4 份配置、37 张表和[校验清单](dist/manifest.json)，与本次生成的文件逐一比对。只重试失败项。发现内容过期或文件缺失时按文件请求刷新缓存，再次下载确认。仅连接超时会重试，不会清空正常缓存。手机端与其他地区的缓存仍可能稍有延迟。
+5. 主线路复核持续失败时，停止部署备用版。若本次自动任务刚推送了生成文件，且远端没有后续提交，则追加一次还原提交，恢复发布前的配置与规则并重新校验。任务保持失败状态，便于在 Actions 中排查。遇到其他人新提交时停止回退，保护手工修改。
+6. 主线路通过后，向 GitHub Pages 部署备用配置、规则表和下载页，再检查全部 40 个文件。如果备用线路校验失败，保留已经验证的主线路，工作流会报告失败。周日另做两条线路的只读巡检。所有线上检查都以执行任务的网络为准。
 
 **定制** 请改 [profile.toml](profile.toml) 中的默认策略、白名单和路由规则。DNS 参数位于 [general.conf.in](general.conf.in)。修改受保护的样本时请一并核对 [verify.py](verify.py)。手机本地编辑和临时分组选择可能在更新后被覆盖。公开仓库中请勿写入私人节点、订阅链接、令牌或内部域名。
 
@@ -68,9 +81,11 @@ python -m unittest discover -s tests -v
 python build.py
 ```
 
-如需在自己的仓库生成托管版，工作流会从 GitHub 读取当前仓库和默认分支，自动填写各自的 update-url。手动构建可用 `python build.py --repo OWNER/REPO --branch main`。离线复核可附加 `--archive 路径/完整提交号.zip`，使用 GitHub 对应提交的原始 ZIP。复制本项目到其他仓库时请同步更改此页的链接和二维码，避免订阅原仓库。
+如需在自己的仓库生成托管版，工作流会从 GitHub 读取当前仓库和默认分支，自动填写各自的 update-url。手动构建可用 `python build.py --repo OWNER/REPO --branch main`。离线复核可附加 `--archive 路径/完整提交号.zip`，使用 GitHub 对应提交的原始 ZIP。复制项目时请在仓库 Settings → Pages 选择 GitHub Actions 发布，使用默认的项目站点地址，并同步更改此页的链接和二维码。
 
-如果 jsDelivr 暂时无法连接，可使用完整仓库内的已发布数据生成离线文件。在项目根目录运行 `python delivery.py`，将 local 中的 enhanced-offline.conf 或 enhanced-ad-offline.conf 保存到 iPhone 的“文件”，通过 **配置 → 从云导入** 选择该文件。离线版内嵌全部规则，体积较大，不自动更新。恢复联网后可重新订阅在线版。
+使用 `python verify.py` 只读校验主线路，`python release.py health` 只读校验两条线路。使用 `python release.py stage --output local/pages` 可生成备用站点，输出目录需要尚未创建。自动刷新与还原由工作流处理。
+
+如果两条线路都无法连接，可使用完整仓库内的已发布数据生成离线文件。在项目根目录运行 `python delivery.py`，将 local 中的 enhanced-offline.conf 或 enhanced-ad-offline.conf 保存到 iPhone 的“文件”，通过 **配置 → 从云导入** 选择该文件。离线版内嵌全部规则，体积较大，不自动更新。恢复联网后可重新订阅在线版。
 
 ## 来源和许可
 

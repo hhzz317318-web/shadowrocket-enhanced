@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 import re
 import tempfile
@@ -147,13 +146,9 @@ class TestBuilder(unittest.TestCase):
                 self.assertEqual((root / "dist" / name).read_bytes(), content)
 
     def test_health_check_detects_stale_rule(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            data = b"old"
-            (root / "example.list").write_bytes(data)
-            base = build.public_root("example/enhanced", "main")
-            manifest = {"update_root": base, "cdn_root": base,
-                        "sha256": {"example.list": upstream.digest(data)}}
-            (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf8")
-            with patch("verify.download", return_value=b"new"), self.assertRaises(ValueError):
-                verify.check_online(root)
+        base = build.public_root("example/enhanced", "main")
+        with patch("verify.read_distribution", return_value=(base, {"rules/AI.list": b"new"})), \
+                patch("release.request_bytes", return_value=b"old"), patch("release.time.sleep"), \
+                patch("builtins.print"), \
+                self.assertRaisesRegex(ValueError, "AI.list"):
+            verify.check_online(Path("dist"))

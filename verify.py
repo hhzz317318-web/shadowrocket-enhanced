@@ -1,12 +1,10 @@
 """Validate generated policy graphs, DNS, and first-match domain decisions."""
-from concurrent.futures import ThreadPoolExecutor
 from fnmatch import fnmatchcase
-import json
 from pathlib import Path
 import re
 
-from delivery import check_cdn_root
-from upstream import CDN_RULES, NAMES, active, digest, download, require
+from delivery import check_cdn_root, read_distribution
+from upstream import CDN_RULES, NAMES, active, require
 
 # Expected first routing decisions, not measurements of the selected server's IP.
 CASES = {
@@ -167,20 +165,8 @@ def verify(files, mirrors, base_url):
 
 def check_online(folder):
     """Check all profiles and rules at the same jsDelivr URLs used by the phone."""
-    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-    root = manifest["update_root"]
-    check_cdn_root(root)
-    require(root == manifest["cdn_root"], "主配置与规则的发布地址不一致")
-
-    def check(path):
-        data = (folder / path).read_bytes()
-        expected = manifest["sha256"].get(path, digest(data))
-        require(digest(data) == expected and
-                digest(download(root + path, 8_000_000)) == expected, f"CDN 缓存滞后或内容不同 {path}")
-
-    with ThreadPoolExecutor(max_workers=4) as executor:
-        list(executor.map(check, [*manifest["sha256"], "manifest.json"]))
-    print("线上配置、规则与清单校验通过")
+    from release import check_site
+    check_site(*read_distribution(folder))
 
 
 if __name__ == "__main__":

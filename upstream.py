@@ -41,17 +41,23 @@ def active(text):
             if s.strip() and not s.lstrip().startswith(("#", ";"))]
 
 
+def request_bytes(url, limit, timeout=20):
+    """One bounded HTTPS request. Callers choose their own retry schedule."""
+    require(url.startswith("https://"), "只接受 HTTPS 下载")
+    req = Request(url, headers={"User-Agent": "Shadowrocket-Enhanced-Sync/1"})
+    with urlopen(req, timeout=timeout) as res:
+        require(res.status == 200 and res.geturl().startswith("https://"), url)
+        data = res.read(limit + 1)
+        require(0 < len(data) <= limit, f"下载大小异常 {url}")
+        return data
+
+
 def download(url, limit):
     """Retry transient failures. Never disable certificate verification."""
     for delay in (1, 3, None):
         try:
-            req = Request(url, headers={"User-Agent": "Shadowrocket-Enhanced-Sync/1"})
-            with urlopen(req, timeout=45) as res:
-                require(res.status == 200 and res.geturl().startswith("https://"), url)
-                data = res.read(limit + 1)
-                require(0 < len(data) <= limit, f"下载大小异常 {url}")
-                return data
-        except (OSError, HTTPException):
+            return request_bytes(url, limit, timeout=45)
+        except (OSError, HTTPException, ValueError):
             if delay is None:
                 raise
             time.sleep(delay)

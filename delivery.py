@@ -3,16 +3,57 @@ import json
 from pathlib import Path
 import re
 
-from upstream import active, check_table, digest, require
+from upstream import NAMES, active, check_table, digest, require
 
 PROFILES = {"enhanced.conf": "cdn.conf", "enhanced-ad.conf": "cdn-ad.conf"}
 BLOCK = "rules/AdBlock.list"
+TABLES = tuple(f"rules/{name}.list" for name in NAMES) + (BLOCK,)
+PUBLIC_FILES = (*PROFILES, *PROFILES.values(), *TABLES)
 
 
 def check_cdn_root(root):
-    require(root and ".." not in root and re.fullmatch(
-        r"https://cdn\.jsdelivr\.net/gh/[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+@[\w.-]+/dist/", root),
-        "配置与规则必须使用 jsDelivr 仓库地址")
+    match = root and re.fullmatch(
+        r"https://cdn\.jsdelivr\.net/gh/([a-zA-Z0-9-]+)/([a-zA-Z0-9_.-]+)@([\w.-]+)/dist/", root)
+    require(match and ".." not in root, "配置与规则必须使用 jsDelivr 仓库地址")
+    return match.groups()
+
+
+def read_distribution(folder):
+    """Trust the local Git checkout, never a manifest fetched through a CDN."""
+    manifest = (folder / "manifest.json").read_bytes()
+    meta = json.loads(manifest)
+    root = meta["update_root"]
+    check_cdn_root(root)
+    require(meta["cdn_root"] == root, "主配置与规则的发布地址不一致")
+    require(set(meta["sha256"]) == set(PUBLIC_FILES), "发布清单缺少文件或包含未知文件")
+    data = {"manifest.json": manifest}
+    for path in PUBLIC_FILES:
+        data[path] = (folder / path).read_bytes()
+        require(digest(data[path]) == meta["sha256"][path], f"文件校验失败 {path}")
+    check_alternates(data, root)
+    return root, data
+
+
+def backup_site(root, files):
+    """Keep both profiles independent from the primary CDN, including updates."""
+    owner, repo, _ = check_cdn_root(root)
+    pages = f"https://{owner.lower()}.github.io/{repo}/"
+    site = {name: files[name] for name in TABLES}
+    for name in PROFILES.values():
+        target = name.replace("cdn", "backup", 1)
+        text = files[name].decode().replace(root, pages)
+        text = text.replace(f"update-url = {pages}{name}", f"update-url = {pages}{target}")
+        refs = [s.split(",")[1] for s in active(text) if s.startswith("RULE-SET,")]
+        tables = (BLOCK, *TABLES[:-1]) if name == "cdn-ad.conf" else TABLES[:-1]
+        require(refs == [pages + p for p in tables], f"{target} 规则集地址或顺序异常")
+        require(text.splitlines().count(f"update-url = {pages}{target}") == 1
+                and "jsdelivr.net" not in text and "raw.githubusercontent.com" not in text,
+                f"{target} 存在错误的更新或下载地址")
+        restored = text.replace(pages + target, pages + name).replace(pages, root)
+        require(restored.encode() == files[name], f"{target} 分流策略发生变化")
+        site[target] = text.encode()
+    site["index.html"] = (Path(__file__).parent / "docs" / "backup.html").read_bytes()
+    return pages, site
 
 
 def with_policy(entry, policy):
@@ -76,15 +117,10 @@ def standalone(config, tables, root):
 def export_offline():
     root = Path(__file__).resolve().parent
     source, output = root / "dist", root / "local"
-    manifest = json.loads((source / "manifest.json").read_bytes())
-    data = {}
-    for name, expected in manifest["sha256"].items():
-        require(re.fullmatch(r"(?:rules/[\w-]+\.list|[\w-]+\.conf)", name), "文件名错误")
-        data[name] = (source / name).read_bytes()
-        require(digest(data[name]) == expected, f"文件校验失败 {name}")
+    base, data = read_distribution(source)
     output.mkdir(exist_ok=True)
     for profile in PROFILES:
-        result = standalone(data[profile].decode(), data, manifest["update_root"])
+        result = standalone(data[profile].decode(), data, base)
         target = output / profile.replace(".conf", "-offline.conf")
         target.write_bytes(result)
         print(target.name, len(result), "bytes")
