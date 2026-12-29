@@ -86,6 +86,38 @@ class TestBuilder(unittest.TestCase):
         with self.assertRaises(ValueError):
             build.groups(self.profile)
 
+    def test_picked_fallback_only_includes_tagged_remarks(self):
+        lines = build.groups(self.profile)
+        pool, = [s for s in lines if s.startswith("自选故障转移 = ")]
+        self.assertTrue(pool.startswith("自选故障转移 = fallback,"))
+        self.assertIn(f",interval={self.profile['probe']['interval']},"
+                      f"timeout={self.profile['probe']['timeout']},", pool)
+        pattern = re.compile(pool.split("policy-regex-filter=")[1])
+        chosen = ["SRFB-01", "SRFB-02 日本", "SRFB-03 备用"]
+        others = ["01", "JP 04", "美国 SRFB-01", "SRFB-", "SRFB-  ", "SRFB_01",
+                  "SRFB-剩余流量 80 GB", "SRFB-到期时间", "SRFB-Traffic Left"]
+        self.assertEqual([s for s in others + chosen if pattern.search(s)], chosen)
+        self.assertFalse(any(pattern.search(s) for s in others))
+
+    def test_picked_fallback_is_an_additional_service_choice(self):
+        graph = verify.check_groups(build.groups(self.profile))
+        for service, default in self.profile["defaults"].items():
+            self.assertEqual(graph[service][0], default)
+            self.assertEqual(graph[service].count("自选故障转移"), 1)
+            self.assertIn("故障转移", graph[service])
+            self.assertIn("自动优选", graph[service])
+        self.assertEqual(graph["自选故障转移"], [])
+
+    def test_reject_unrestricted_or_nested_picked_fallback(self):
+        lines = build.groups(self.profile)
+        pool, = [s for s in lines if s.startswith("自选故障转移 = ")]
+        for bad in [pool.split("policy-regex-filter=")[0] + "policy-regex-filter=.+",
+                    pool.replace("fallback,", "url-test,"),
+                    *(pool.replace("fallback,", f"fallback,{target},")
+                      for target in ("PROXY", "DIRECT", "故障转移"))]:
+            with self.subTest(group=bad), self.assertRaisesRegex(ValueError, "自选故障转移"):
+                verify.check_groups([bad])
+
     def test_filters(self):
         lines = build.groups(self.profile)
         filters = {s.split(" = ")[0]: re.compile(s.split("policy-regex-filter=")[1])

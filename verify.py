@@ -38,12 +38,20 @@ def check_groups(lines):
         targets = [x for x in fields if "=" not in x]
         opts = dict(x.split("=", 1) for x in fields if "=" in x)
         require(kind in {"url-test", "select", "fallback"}, "未知策略组类型")
+        if name == "自选故障转移":
+            require(kind == "fallback" and not targets and len(fields) == 4
+                    and set(opts) == {"url", "interval", "timeout", "policy-regex-filter"},
+                    "自选故障转移只允许通过节点备注筛选")
         if "policy-regex-filter" in opts:
             require(not targets, "自动节点池不应嵌套其他策略")
             pattern = re.compile(opts["policy-regex-filter"])
             if name in ("故障转移", "自动优选", "AI固定"):
                 require(pattern.match("US 01") and not pattern.match("剩余流量 80 GB"),
                         "节点筛选格式错误")
+            if name == "自选故障转移":
+                require(pattern.search("SRFB-01") and not any(pattern.search(s) for s in
+                        ("US 01", "其它 SRFB-01", "SRFB-", "SRFB-剩余流量 80 GB")),
+                        "自选故障转移的节点范围异常")
             if kind != "select":
                 require(opts["url"] == "https://www.gstatic.com/generate_204", "测速地址错误")
         else:
