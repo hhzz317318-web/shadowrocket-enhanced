@@ -1,5 +1,6 @@
 """Build two client profiles from an audited Shadowrocket rule snapshot."""
 import argparse
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import re
@@ -12,6 +13,7 @@ from upstream import require
 from verify import verify
 
 ROOT = Path(__file__).resolve().parent
+BEIJING = timezone(timedelta(hours=8))
 FILES = tuple(PROFILES)
 POLICIES = {
     "AI": "AI服务", "YouTube": "YouTube", "Netflix": "Netflix",
@@ -103,15 +105,24 @@ def routing(profile, source, base_url):
     return head, ads, tail
 
 
-def generate(source, base_url):
+def generate(source, base_url, *, synced_at=None):
+    # Sample the clock once per build. Replaying a manifest can reuse its timestamp.
+    synced_at = synced_at or datetime.now(BEIJING)
+    require(synced_at.utcoffset() is not None, "同步时间必须包含时区")
+    synced_at = synced_at.astimezone(BEIJING).replace(microsecond=0)
+    rule_count = sum(source.counts.values())
     profile = tomllib.loads((ROOT / "profile.toml").read_text(encoding="utf-8"))
     common = (ROOT / "general.conf.in").read_text(encoding="utf-8").rstrip()
     pools = groups(profile)
     head, ads, tail = routing(profile, source, base_url)
     files = {}
     for i, name in enumerate(FILES):
-        header = ["# Shadowrocket Enhanced · " + ("去广告版" if i else "基础版"),
-                  f"# 规则来自 {up.REPO} @ {source.revision[:12]}",
+        header = ["# 小火箭增强版 · " + ("去广告版" if i else "基础版"),
+                  f"# 更新时间  {synced_at:%Y-%m-%d %H:%M:%S}（北京时间）",
+                  f"# 规则版本  {source.revision[:12]}",
+                  f"# 分流规则  {rule_count} 条（{len(source.counts)} 张表）",
+                  "# 广告拦截  " + (f"{len(ads)} 条" if i else "0 条（未启用）"),
+                  "", f"# Shadowrocket Enhanced · 规则来自 {up.REPO}",
                   "# Johnshall / LOWERTOP / SynlenceLab / v2fly / ACL4SSR / GFWList / DuskWander87",
                   "# 不含节点。全局路由请选择「配置」。AI服务默认跟随首页，可指定 AI固定。",
                   "# 自动生成。请在源仓库的 profile.toml 中维护自定义规则。", "", common]
@@ -126,6 +137,7 @@ def generate(source, base_url):
     if base_url:
         add_alternates(files, base_url, ads)
     info = {"upstream": up.REPO, "revision": source.revision,
+            "synced_at": synced_at.isoformat(), "routing_rule_count": rule_count,
             "update_root": base_url, "cdn_root": base_url, "rule_counts": source.counts,
             "source_rejects": len(source.ads), "checks": checks,
             "sha256": {p: up.digest(data) for p, data in files.items()}}

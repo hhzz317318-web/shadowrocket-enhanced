@@ -2,7 +2,7 @@ name: Enhanced profiles
 
 on:
   schedule:
-    - cron: '23 9 * * *'   # 计划在北京时间 17:23 同步
+    - cron: '0 21 * * *'   # UTC 21:00 对应次日北京时间 05:00
     - cron: '41 13 * * 0'  # 周日 21:41 单独复核公开文件
   workflow_dispatch:
   push:
@@ -74,7 +74,9 @@ jobs:
           print("## 手机订阅地址")
           for title, filename in [("基础版", "cdn.conf"), ("去广告版", "cdn-ad.conf")]:
               print(f"- [{title}]({m['update_root']}{filename})")
+          print("\n同步时间", m["synced_at"])
           print("\n上游提交", m["revision"])
+          print("\n分流规则", m["routing_rule_count"], "条")
           print("\n检查结果", m["checks"])
           PY
   standby:

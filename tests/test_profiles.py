@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+import json
 from pathlib import Path
 import re
 import tempfile
@@ -9,6 +11,61 @@ import build
 import delivery
 import upstream
 import verify
+
+
+class TestProfileHeader(unittest.TestCase):
+    def setUp(self):
+        self.source = upstream.Source(
+            "abc123def456" + "7" * 28,
+            {n: b"DOMAIN,example.org\n" for n in upstream.NAMES},
+            {n: 1 for n in upstream.NAMES},
+            ["DOMAIN-SUFFIX,r.openai.com,REJECT", "DOMAIN-SUFFIX,ads.example.org,REJECT"],
+        )
+        self.start = datetime(2026, 12, 31, 21, 0, 9, tzinfo=timezone.utc)
+        self.root = build.public_root("demo/sr", "main")
+
+    def generate(self, instant, root):
+        # This tiny fixture exercises the real profile/standby builders without live data.
+        with patch("build.verify", return_value={}):
+            return build.generate(self.source, root, synced_at=instant)
+
+    def test_same_beijing_time_and_filtered_counts_across_profiles(self):
+        files = self.generate(self.start, self.root)
+        local = self.generate(self.start, None)
+        _, backup = delivery.backup_site(self.root, files)
+        meta = json.loads(files["manifest.json"])
+        self.assertEqual(meta["synced_at"], "2027-01-01T05:00:09+08:00")
+        self.assertEqual(meta["routing_rule_count"], 36)
+        for group in (files, local, backup):
+            for name, data in group.items():
+                if name.endswith(".conf"):
+                    ad = name.endswith("-ad.conf")
+                    self.assertEqual(data.decode().splitlines()[:5], [
+                        "# 小火箭增强版 · " + ("去广告版" if ad else "基础版"),
+                        "# 更新时间  2027-01-01 05:00:09（北京时间）",
+                        "# 规则版本  abc123def456",
+                        "# 分流规则  36 条（36 张表）",
+                        "# 广告拦截  " + ("1 条" if ad else "0 条（未启用）"),
+                    ], name)
+
+    def test_resync_only_changes_the_time_when_inputs_are_identical(self):
+        old = self.generate(self.start, self.root)
+        new = self.generate(self.start.replace(hour=22), self.root)
+        for name in delivery.PUBLIC_FILES:
+            self.assertEqual(old[name].replace(b"05:00:09", b"06:00:09"), new[name])
+        self.assertEqual(self.generate(datetime.fromisoformat(
+            json.loads(new["manifest.json"])["synced_at"]), self.root), new)
+
+    def test_new_revision_and_rule_count_are_picked_up(self):
+        self.source.revision = "f" * 40
+        self.source.counts["AI"] += 7
+        self.source.ads.append("DOMAIN-SUFFIX,ads2.example.org,REJECT")
+        files = self.generate(self.start, self.root)
+        for name in ("cdn.conf", "cdn-ad.conf"):
+            lines = files[name].decode().splitlines()
+            self.assertEqual(lines[2], "# 规则版本  ffffffffffff")
+            self.assertEqual(lines[3], "# 分流规则  43 条（36 张表）")
+        self.assertEqual(files["cdn-ad.conf"].decode().splitlines()[4], "# 广告拦截  2 条")
 
 
 class TestBuilder(unittest.TestCase):
