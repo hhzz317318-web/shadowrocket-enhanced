@@ -1,40 +1,60 @@
 # Shadowrocket Enhanced · 小火箭分流增强版
 
-基于 [johnnyliat/shadowrocket-lazy-dns-split](https://github.com/johnnyliat/shadowrocket-lazy-dns-split)，保留 36 张分流规则表、未知域名按 IP 判断和每日同步。增加独立服务分组、固定 AI 出口、自动测速、故障切换和广告例外。两版都需要自备节点，建议使用 Shadowrocket 2.2.92 或更高版本。
+基于 [shadowrocket-lazy-dns-split](https://github.com/johnnyliat/shadowrocket-lazy-dns-split)，每天同步 36 张分流表，包含 Global 和 China。支持独立服务分组、自动测速、节点故障转移和固定 AI 出口。**需自备节点**，建议使用 Shadowrocket 2.2.92 或更高版本。
 
 ## 导入
 
-平时使用 **jsDelivr 主线路**。完整保留 36 张分流表，包括 Global 和 China。下面两个配置文件都约 13 KB，去广告版会另行下载一张广告表。已经正常使用的配置无需重新导入。
+主线路使用 **jsDelivr**。用小火箭「配置」页左上角扫码，或在手机上长按版本名复制链接。
 
-| [基础版](https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/cdn.conf) | [去广告版](https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/cdn-ad.conf) |
+| [基础版][main-base] | [去广告版][main-ad] |
 | :---: | :---: |
-| <img src="docs/cdn.png" width="210" alt="基础版二维码"> | <img src="docs/cdn-ad.png" width="210" alt="去广告版二维码"> |
-| 36 张规则表 | 36 张分流表与 1 张广告表 |
+| [<img src="docs/cdn.png" width="180" alt="扫码导入基础版">][main-base] | [<img src="docs/cdn-ad.png" width="180" alt="扫码导入去广告版">][main-ad] |
+| 36 张分流表 | 36 张分流表 + 1 张广告表 |
 
-**从 GitHub Raw 切换** 如果旧链接超时，请保留旧文件，在下方「手机操作」中按步骤添加上面的链接并选择「使用配置」。只刷新旧文件中的规则集不会改掉下载地址。已使用本仓库的 `cdn.conf` 或 `cdn-ad.conf` 可继续使用原地址。
-
-### GitHub Pages 备用线路
-
-主线路下载超时或多张规则表反复失败时，保留原文件，添加同版本的备用链接并点 **使用配置**。备用版的主配置、全部规则表和后续更新独立走 GitHub Pages。规则顺序、DNS、策略组和广告例外与主线路一致。
-
-| [基础版备用](https://hhzz317318-web.github.io/shadowrocket-enhanced/backup.conf) | [去广告版备用](https://hhzz317318-web.github.io/shadowrocket-enhanced/backup-ad.conf) |
-| :---: | :---: |
-| <img src="docs/backup.png" width="210" alt="基础版 GitHub Pages 二维码"> | <img src="docs/backup-ad.png" width="210" alt="去广告版 GitHub Pages 二维码"> |
-
-**切换需要手动操作一次。** 两条线路使用独立文件名。在「配置」中选中要使用的文件即可切换，切换后核对代理分组选择。主线路异常时，备用线路可能暂时停留在上次通过校验的版本。[备用下载页](https://hhzz317318-web.github.io/shadowrocket-enhanced/)
-
-### 兼容原文件名的 jsDelivr 链接
-
-| [基础版](https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/enhanced.conf) | [去广告版 · 内嵌广告表](https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/enhanced-ad.conf) |
-| :---: | :---: |
-| <img src="docs/base.png" width="210" alt="基础版配置二维码"> | <img src="docs/ad.png" width="210" alt="去广告版配置二维码"> |
-| 与上面的基础版规则相同 | 广告规则随主配置一起下载，其余 36 张分流表单独下载 |
+[main-base]: https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/cdn.conf
+[main-ad]: https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/cdn-ad.conf
 
 ### 手机操作
 
-1. 先保留当前可用的配置。在小火箭底部打开 **配置**，用左上角扫码，或复制对应的配置链接，在 **配置 → 远程文件 → ＋** 中粘贴。首页的扫码入口用于节点。
-2. 点远程文件，选择 **使用配置**。核对本地文件的选中标记，回首页选一个可用节点，将 **全局路由** 设为 **配置**，再连接。
-3. 要每天检查更新，在小火箭 **设置 → 配置** 中开启 **自动后台更新**，间隔选 **1 天**。在 iOS **设置 → 通用 → 后台 App 刷新** 中允许 Shadowrocket 刷新。iOS 决定实际执行时间。手动刷新整份配置用 **更新配置**。仅使用或编译本地配置只刷新规则集等远程资源。[更新说明](https://github.com/LOWERTOP/Shadowrocket/wiki#自动更新)
+1. **添加配置**　扫码或在「配置 → 远程文件 → ＋」粘贴链接。两版可以同时保存，每次选用一份。
+2. **启用分流**　点文件名，选「使用配置」。回首页选择节点，将「全局路由」设为「配置」。
+3. **核对下载**　点当前配置旁的 ⓘ →「规则集 URL」。单独使用时，全部下载成功应显示基础版 **36/36**、去广告版 **37/37**。
+
+<details>
+<summary><strong>主线路下载超时？展开 GitHub Pages 备用链接和二维码</strong></summary>
+
+保留原配置，添加同版本的备用文件并选择「使用配置」。主配置、规则表和后续更新均从 GitHub Pages 下载，分流策略与主线路一致。
+
+| [基础版备用][backup-base] | [去广告版备用][backup-ad] |
+| :---: | :---: |
+| [<img src="docs/backup.png" width="180" alt="扫码导入基础版备用配置">][backup-base] | [<img src="docs/backup-ad.png" width="180" alt="扫码导入去广告版备用配置">][backup-ad] |
+
+[backup-base]: https://hhzz317318-web.github.io/shadowrocket-enhanced/backup.conf
+[backup-ad]: https://hhzz317318-web.github.io/shadowrocket-enhanced/backup-ad.conf
+
+两条下载线路需**手动切换**。主线路恢复后，重新选用原配置即可。切换后请核对代理分组。主线路异常时，备用版可能暂时停留在上次通过校验的版本。[打开备用下载页](https://hhzz317318-web.github.io/shadowrocket-enhanced/)
+
+</details>
+
+<details>
+<summary><strong>已在使用旧版？查看兼容链接和迁移说明</strong></summary>
+
+已使用 `cdn.conf` 或 `cdn-ad.conf` 无需重新导入。若旧的 GitHub Raw 地址超时，请保留原文件，使用上方二维码或链接重新添加配置。单独刷新规则集不会更改下载地址。
+
+以下 jsDelivr 链接保留原文件名，仍可自动更新。
+
+- [enhanced.conf · 基础版](https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/enhanced.conf) 与上方基础版的规则相同。
+- [enhanced-ad.conf · 内嵌广告表版](https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/enhanced-ad.conf) 随主配置下载广告表，因此「规则集 URL」只列出 36 张分流表。
+
+</details>
+
+### 自动更新
+
+在小火箭「设置 → 配置」中开启「自动后台更新」，间隔选 **1 天**。在 iOS「设置 → 通用 → 后台 App 刷新」中允许 Shadowrocket 刷新。实际执行时间由 iOS 决定。
+
+手动刷新规则表可用「编译配置」。选择「更新配置」会替换整份文件，请先备份手机上的自定义修改。[更新说明](https://github.com/LOWERTOP/Shadowrocket/wiki#自动更新)
+
+## 分流策略
 
 ### 固定 ChatGPT、Claude、Gemini 的出口
 
