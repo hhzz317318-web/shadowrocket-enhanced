@@ -4,7 +4,7 @@
 
 ## 导入
 
-主线路使用 **jsDelivr**。用小火箭「配置」页左上角扫码，或在手机上长按版本名复制链接。
+主线路使用 **jsDelivr**。在小火箭「配置」页左上角扫码，或直接复制下方的[配置链接](#配置链接)。
 
 | [基础版][main-base] | [去广告版][main-ad] |
 | :---: | :---: |
@@ -14,9 +14,25 @@
 [main-base]: https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/cdn.conf
 [main-ad]: https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/cdn-ad.conf
 
+### 配置链接
+
+长按下方链接，选择「复制链接」，也可以直接复制对应的完整地址。
+
+**[基础版配置链接][main-base]**
+
+```text
+https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/cdn.conf
+```
+
+**[去广告版配置链接][main-ad]**
+
+```text
+https://cdn.jsdelivr.net/gh/hhzz317318-web/shadowrocket-enhanced@main/dist/cdn-ad.conf
+```
+
 ### 手机操作
 
-1. **添加配置**　扫码或在「配置 → 远程文件 → ＋」粘贴链接。两版可以同时保存，每次选用一份。
+1. **添加配置**　在小火箭「配置 → 远程文件 → ＋」粘贴上面复制的链接并保存。已扫码添加可跳过这一步。两版可以同时保存，每次选用一份。
 2. **启用分流**　点文件名，选「使用配置」。回首页选择节点，将「全局路由」设为「配置」。
 3. **核对下载**　点当前配置旁的 ⓘ →「规则集 URL」。单独使用时，全部下载成功应显示基础版 **36/36**、去广告版 **37/37**。
 
@@ -31,6 +47,18 @@
 
 [backup-base]: https://hhzz317318-web.github.io/shadowrocket-enhanced/backup.conf
 [backup-ad]: https://hhzz317318-web.github.io/shadowrocket-enhanced/backup-ad.conf
+
+**[基础版备用配置链接][backup-base]**
+
+```text
+https://hhzz317318-web.github.io/shadowrocket-enhanced/backup.conf
+```
+
+**[去广告版备用配置链接][backup-ad]**
+
+```text
+https://hhzz317318-web.github.io/shadowrocket-enhanced/backup-ad.conf
+```
 
 两条下载线路需**手动切换**。主线路恢复后，重新选用原配置即可。切换后请核对代理分组。主线路异常时，备用版可能暂时停留在上次通过校验的版本。[打开备用下载页](https://hhzz317318-web.github.io/shadowrocket-enhanced/)
 
